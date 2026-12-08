@@ -1,0 +1,6 @@
+html, body, #app { height: 100%; }
+#app { display: flex; flex-direction: column; padding: 18px 20px; gap: 6px; }
+textarea { flex: 1; min-height: 120px; resize: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; margin-top: 6px; }
+.foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.foot .grow { flex: 1; }

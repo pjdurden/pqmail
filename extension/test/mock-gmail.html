@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Mock Gmail</title>
+<style>body{font:14px sans-serif;margin:20px} .adn{border:1px solid #ccc;padding:10px;margin:10px 0} [role=dialog]{border:1px solid #888;padding:10px;width:560px} [contenteditable]{min-height:120px;border:1px dashed #bbb;padding:6px}</style>
+</head><body>
+<div role="main"><div id="thread" role="list"></div></div>
+<div role="dialog" id="compose"><form>
+  <div name="to" id="to"></div>
+  <input name="subjectbox" placeholder="Subject">
+  <div class="bodywrap"><div contenteditable="true" role="textbox" g_editable="true" aria-label="Message Body" aria-multiline="true"></div></div>
+</form></div>
+<script>
+  // Mimics the parts of Gmail's page structure the extension relies on.
+  window.setRecipients = (emails) => {
+    const to = document.getElementById('to'); to.replaceChildren();
+    for (const e of emails) { const d = document.createElement('div'); d.setAttribute('role', 'option'); d.setAttribute('data-hovercard-id', e); d.textContent = e; to.append(d); }
+  };
+  window.addMessage = (from, text) => {
+    const m = document.createElement('div'); m.className = 'adn'; m.setAttribute('role', 'listitem');
+    const who = document.createElement('span'); who.className = 'gD'; who.setAttribute('email', from); who.textContent = from;
+    const body = document.createElement('div'); body.className = 'a3s';
+    for (const line of text.split('\n')) { const d = document.createElement('div'); d.textContent = line; if (!line) d.append(document.createElement('br')); body.append(d); }
+    m.append(who, body); document.getElementById('thread').append(m);
+    return document.querySelectorAll('.adn').length - 1;
+  };
+  window.composeText = () => document.querySelector('[contenteditable="true"]').innerText;
+  window.clearCompose = () => document.querySelector('[contenteditable="true"]').replaceChildren();
+  window.inputEvents = 0;
+  document.querySelector('[contenteditable="true"]').addEventListener('input', () => window.inputEvents++);
+</script>
+</body></html>
