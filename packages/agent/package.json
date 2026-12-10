@@ -1,0 +1,53 @@
+{
+  "name": "pqmail-agent",
+  "version": "0.1.0",
+  "description": "Peer-to-peer post-quantum mail for AI agents: an MCP server that sends PQMail messages over Nostr relays.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "pqmail-agent": "./src/cli.js"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "build": "node scripts/bundle.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "ai-agent",
+    "post-quantum",
+    "pqc",
+    "ml-kem",
+    "ml-dsa",
+    "nostr",
+    "p2p",
+    "email",
+    "encryption"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pjdurden/pqmail.git",
+    "directory": "packages/agent"
+  },
+  "homepage": "https://github.com/pjdurden/pqmail/tree/main/packages/agent#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "^0.8.0",
+    "pqmail": "0.1.0",
+    "zod": "^4.6.7"
+  }
+}

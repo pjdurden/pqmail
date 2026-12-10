@@ -2,11 +2,16 @@
   "name": "pqmail-monorepo",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/js", "extension"],
+  "workspaces": [
+    "packages/js",
+    "packages/agent",
+    "extension"
+  ],
   "scripts": {
-    "test": "npm test -w pqmail",
+    "test": "npm test -w pqmail && npm test -w pqmail-agent",
     "build": "npm run build -w pqmail-extension",
     "e2e": "npm run e2e -w pqmail-extension",
-    "vectors": "node packages/js/scripts/make-vectors.mjs"
+    "vectors": "node packages/js/scripts/make-vectors.mjs",
+    "build:plugin": "npm run build -w pqmail-agent"
   }
 }

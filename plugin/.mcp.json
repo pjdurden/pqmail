@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pqmail": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/pqmail-agent.mjs"]
+    }
+  }
+}

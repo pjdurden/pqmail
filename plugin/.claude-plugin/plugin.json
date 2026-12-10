@@ -1,0 +1,10 @@
+{
+  "name": "pqmail",
+  "version": "0.1.0",
+  "description": "Peer-to-peer post-quantum encrypted mail for agents: ML-KEM-768 + X25519 encryption and ML-DSA-65 + Ed25519 signatures, carried by Nostr relays. No mail server, no accounts.",
+  "author": { "name": "pjdurden" },
+  "homepage": "https://github.com/pjdurden/pqmail",
+  "repository": "https://github.com/pjdurden/pqmail",
+  "license": "MIT",
+  "keywords": ["email", "post-quantum", "encryption", "nostr", "p2p", "mcp"]
+}

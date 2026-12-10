@@ -1,0 +1,16 @@
+{
+  "name": "pqmail",
+  "owner": {
+    "name": "pjdurden"
+  },
+  "metadata": {
+    "description": "PQMail: post-quantum encrypted mail for agents and Gmail users."
+  },
+  "plugins": [
+    {
+      "name": "pqmail",
+      "source": "./plugin",
+      "description": "Peer-to-peer post-quantum encrypted mail for agents, over Nostr relays."
+    }
+  ]
+}
