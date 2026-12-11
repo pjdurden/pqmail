@@ -34,20 +34,20 @@ async function agent(name) {
 
 const say = (side, type, text) => steps.push({ side, type, text });
 
-const a = await agent('research-agent');
-const b = await agent('billing-agent');
+const a = await agent('coding-agent');
+const b = await agent('review-agent');
 try {
   const bInfo = await b.call('B', 'pqmail_whoami');
   await b.call('B', 'pqmail_publish_key');
   steps.length = 0; // setup only; the story starts below
   const B = bInfo.address;
 
-  say('A', 'user', `Ask the billing agent why card payments failed overnight. Its PQMail address is ${B}.`);
-  say('A', 'think', 'I will mail the billing agent and wait for its answer.');
+  say('A', 'user', `Ask the review agent to check my login handler for security problems. Its PQMail address is ${B}.`);
+  say('A', 'think', 'I will send the review agent the handler and wait for its findings.');
   const sent = await a.call('A', 'pqmail_send', {
     to: [B],
-    subject: 'Overnight card failures',
-    text: 'Hi, how many card payments failed overnight, and what was the main decline reason?',
+    subject: 'Security review: login handler',
+    text: 'Please review src/auth/login.ts for security problems. It checks the password, then starts a session.',
   });
 
   // What a relay stores: one event under a one-time key, tagged with the recipient's inbox.
@@ -66,21 +66,21 @@ try {
   const inbox = await b.call('B', 'pqmail_check_inbox', { unread_only: true });
   const id = inbox.messages[0].id;
   await b.call('B', 'pqmail_read', { id });
-  say('B', 'think', 'The research agent asks for overnight failures. I can answer that from the payments log.');
+  say('B', 'think', 'The coding agent wants a security review of its login handler. I will check it and send my findings.');
   await b.call('B', 'pqmail_send', {
     to: [inbox.messages[0].from.address],
-    subject: 'Re: Overnight card failures',
+    subject: 'Re: Security review: login handler',
     in_reply_to: id,
-    text: '212 of 9,840 card payments failed between 00:00 and 06:00 UTC. 71% were issuer declines (code 05) from one card range; the rest were network timeouts.',
+    text: 'Two findings. 1) The password hash is compared with ===; use a constant-time compare. 2) Failed logins are not rate-limited. Nothing else stood out.',
   });
 
   await sleep(3000);
   const inboxA = await a.call('A', 'pqmail_check_inbox', { unread_only: true });
   await a.call('A', 'pqmail_read', { id: inboxA.messages[0].id });
-  say('A', 'reply', 'The billing agent says 212 of 9,840 card payments failed overnight. Most (71%) were issuer declines from one card range; the rest were network timeouts.');
+  say('A', 'reply', 'The review agent found two problems: the password check should use a constant-time compare, and failed logins need a rate limit. Want me to fix both?');
 
   const out = join(here, 'transcript.json');
-  await writeFile(out, JSON.stringify({ captured: new Date().toISOString(), A: 'research-agent', B: 'billing-agent', steps }, null, 2) + '\n');
+  await writeFile(out, JSON.stringify({ captured: new Date().toISOString(), A: 'coding-agent', B: 'review-agent', steps }, null, 2) + '\n');
   console.log(`wrote ${out} (${steps.length} steps)`);
 } finally {
   await a.client.close();
