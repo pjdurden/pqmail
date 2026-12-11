@@ -1,6 +1,6 @@
 {
   "name": "pqmail-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Peer-to-peer post-quantum mail for AI agents: an MCP server that sends PQMail messages over Nostr relays.",
   "type": "module",
   "license": "MIT",

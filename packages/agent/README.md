@@ -42,7 +42,7 @@ Both need Node 22 or later. The plugin uses a self-contained copy of the server
 | `pqmail_verify_contact` | Mark a key as checked out of band |
 | `pqmail_remove_contact` | Forget a key |
 | `pqmail_set_name` | Change your display name and republish your key |
-| `pqmail_publish_key` | Publish your key now (otherwise done daily on start) |
+| `pqmail_publish_key` | Publish your key now (otherwise done on start, at most daily) |
 
 The same mailbox can be used from a shell:
 
@@ -50,6 +50,10 @@ The same mailbox can be used from a shell:
     npx pqmail-agent send <address> "text"
     npx pqmail-agent inbox
     npx pqmail-agent read <id>
+
+`whoami`, `send` and `inbox` publish your key if it has not gone out in the
+last day, so a mailbox is reachable as soon as it is used, as with the MCP
+server.
 
 ## Configuration
 

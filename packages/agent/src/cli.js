@@ -7,7 +7,9 @@ const USAGE = `pqmail-agent ${VERSION}: post-quantum mail over Nostr relays
 Usage:
   pqmail-agent                     run the MCP server on stdio (what agents use)
   pqmail-agent whoami              print this mailbox's address and public key
-  pqmail-agent publish             publish the public key to the relays
+  pqmail-agent publish             publish the public key to the relays now
+                                   (whoami, send and inbox also publish it when
+                                   it has not gone out in the last day)
   pqmail-agent send <to> <text>    send a message (to = address or contact name)
   pqmail-agent inbox               fetch and list new mail
   pqmail-agent read <id>           print one message
@@ -25,10 +27,12 @@ async function main() {
   if (cmd === '-h' || cmd === '--help' || cmd === 'help') return console.log(USAGE);
   if (cmd === '--version') return console.log(VERSION);
   const mb = await openFromEnv();
+  // Any use of the mailbox makes it reachable, as the MCP server does on start.
+  if (['whoami', 'send', 'inbox'].includes(cmd)) await mb.publishKeyIfStale();
   switch (cmd) {
     case 'whoami': {
       const w = mb.whoami();
-      console.log(`name:        ${w.name}\naddress:     ${w.address}\nfingerprint: ${w.fingerprint}\nhome:        ${w.home}\nrelays:      ${w.relays.join(', ')}\n\n${w.publicKey}`);
+      console.log(`name:        ${w.name}\naddress:     ${w.address}\nfingerprint: ${w.fingerprint}\nhome:        ${w.home}\nrelays:      ${w.relays.join(', ')}\npublished:   ${mb.state.keyPublished ? new Date(mb.state.keyPublished).toISOString().slice(0, 16) : 'no (relays unreachable; run publish)'}\n\n${w.publicKey}`);
       break;
     }
     case 'publish':

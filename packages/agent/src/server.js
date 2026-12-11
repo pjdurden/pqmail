@@ -6,7 +6,7 @@ import { Mailbox } from './mailbox.js';
 import { RelayPool, DEFAULT_RELAYS, parseRelayList } from './nostr.js';
 import { defaultHome } from './store.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 
 /** Mail text comes from other parties. Mark it so the model treats it as data. */
 function untrusted(m) {

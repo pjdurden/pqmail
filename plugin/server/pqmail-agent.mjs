@@ -45841,7 +45841,7 @@ var Mailbox = class _Mailbox {
 var messageId = (bytes) => bytesToHex(sha256(bytes).subarray(0, 8));
 
 // src/server.js
-var VERSION2 = "0.1.0";
+var VERSION2 = "0.1.1";
 function untrusted(m) {
   return [
     `<untrusted_mail id="${m.id}">`,
@@ -45987,7 +45987,9 @@ var USAGE = `pqmail-agent ${VERSION2}: post-quantum mail over Nostr relays
 Usage:
   pqmail-agent                     run the MCP server on stdio (what agents use)
   pqmail-agent whoami              print this mailbox's address and public key
-  pqmail-agent publish             publish the public key to the relays
+  pqmail-agent publish             publish the public key to the relays now
+                                   (whoami, send and inbox also publish it when
+                                   it has not gone out in the last day)
   pqmail-agent send <to> <text>    send a message (to = address or contact name)
   pqmail-agent inbox               fetch and list new mail
   pqmail-agent read <id>           print one message
@@ -46003,6 +46005,7 @@ async function main() {
   if (cmd === "-h" || cmd === "--help" || cmd === "help") return console.log(USAGE);
   if (cmd === "--version") return console.log(VERSION2);
   const mb = await openFromEnv();
+  if (["whoami", "send", "inbox"].includes(cmd)) await mb.publishKeyIfStale();
   switch (cmd) {
     case "whoami": {
       const w = mb.whoami();
@@ -46011,6 +46014,7 @@ address:     ${w.address}
 fingerprint: ${w.fingerprint}
 home:        ${w.home}
 relays:      ${w.relays.join(", ")}
+published:   ${mb.state.keyPublished ? new Date(mb.state.keyPublished).toISOString().slice(0, 16) : "no (relays unreachable; run publish)"}
 
 ${w.publicKey}`);
       break;
