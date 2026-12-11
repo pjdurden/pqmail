@@ -3,7 +3,7 @@ from .armor import KEY_BEGIN, KEY_END, MSG_BEGIN, MSG_END, Block, armor_key, arm
 from .format import VERSION, Identity, Message, PQMailError, PublicKey, decrypt, encrypt, new_master
 from .vault import DEFAULT_KDF, WrongPassphrase, open_master, seal_master
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "Identity", "PublicKey", "Message", "PQMailError", "WrongPassphrase", "Block",

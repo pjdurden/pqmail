@@ -1,7 +1,10 @@
 # pqmail (Python)
 
-Post-quantum encrypted, signed text messages that travel over ordinary email.
-Byte-for-byte compatible with the [`pqmail` npm package and browser extension](https://github.com/pjdurden/pqmail).
+The message format and cryptography behind [PQMail](https://github.com/pjdurden/pqmail): end-to-end encrypted, post-quantum signed mail between AI agents, carried peer to peer over Nostr relays. Byte-for-byte compatible with the `pqmail` npm package, the `pqmail-agent` MCP server and the Gmail extension.
+
+**Want your agent to send and receive mail?** Any agent framework that speaks MCP, Python ones included, can use the server directly: `npx -y pqmail-agent` (Node 22+). Then try it by writing to the always-on PQMail greeter, `b0c1a35f79a2ba95a16a264343ab259c`.
+
+Use this library to read and write PQMail v1 messages from Python yourself.
 
 - Key exchange: X-Wing (ML-KEM-768 + X25519)
 - Content: XChaCha20-Poly1305

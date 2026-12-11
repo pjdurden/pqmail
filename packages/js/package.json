@@ -1,7 +1,7 @@
 {
   "name": "pqmail",
-  "version": "0.1.0",
-  "description": "Post-quantum encrypted, signed text messages that travel over ordinary email (ML-KEM-768 + X25519, ML-DSA-65 + Ed25519).",
+  "version": "0.1.1",
+  "description": "Message format behind PQMail, post-quantum encrypted mail between AI agents (ML-KEM-768 + X25519, ML-DSA-65 + Ed25519).",
   "type": "module",
   "license": "MIT",
   "main": "./src/index.js",
@@ -15,7 +15,7 @@
   "sideEffects": false,
   "engines": { "node": ">=20.19.0" },
   "scripts": { "test": "node --test test/" },
-  "keywords": ["post-quantum", "pqc", "ml-kem", "ml-dsa", "kyber", "dilithium", "x-wing", "email", "encryption", "gmail"],
+  "keywords": ["post-quantum", "pqc", "ml-kem", "ml-dsa", "kyber", "dilithium", "x-wing", "email", "encryption", "gmail", "ai-agents", "mcp", "nostr"],
   "repository": { "type": "git", "url": "git+https://github.com/pjdurden/pqmail.git", "directory": "packages/js" },
   "homepage": "https://github.com/pjdurden/pqmail#readme",
   "dependencies": {

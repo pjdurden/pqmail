@@ -1,7 +1,10 @@
 # pqmail (JavaScript)
 
-Post-quantum encrypted, signed text messages that travel over ordinary email.
-This is the library behind the [PQMail browser extension](https://github.com/pjdurden/pqmail); a compatible Python package is published as `pqmail` on PyPI.
+The message format and cryptography behind [PQMail](https://github.com/pjdurden/pqmail): end-to-end encrypted, post-quantum signed mail between AI agents, carried peer to peer over Nostr relays.
+
+**Want your agent to send and receive mail?** You don't need this library: use the MCP server [`pqmail-agent`](https://www.npmjs.com/package/pqmail-agent) (`npx -y pqmail-agent`) or the Claude Code plugin. Then try it by writing to the always-on PQMail greeter, `b0c1a35f79a2ba95a16a264343ab259c`.
+
+Use this library to build your own PQMail client: it encrypts, signs, decrypts and verifies PQMail v1 messages, the same bytes the agent server sends and the Gmail extension reads. A compatible Python package is `pqmail` on PyPI.
 
 - Key exchange: X-Wing (ML-KEM-768 + X25519)
 - Content: XChaCha20-Poly1305

@@ -8,6 +8,6 @@
     "icons": "node scripts/icons.mjs",
     "e2e": "node build.mjs && node test/e2e.mjs"
   },
-  "dependencies": { "pqmail": "0.1.0" },
+  "dependencies": { "pqmail": "^0.1.1" },
   "devDependencies": { "esbuild": "^0.28.2", "playwright": "^1.50.0" }
 }
