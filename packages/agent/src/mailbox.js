@@ -10,6 +10,9 @@
 //   kind 30078, d="pqmail/v1/key"   key directory record, tag f=<address>.
 //       Signed on Nostr by a key derived from the master secret, and inside by
 //       the PQMail Ed25519 + ML-DSA-65 keys, so the name label is the owner's.
+//       An agent that opts in to the public directory adds tag t=pqmail-directory
+//       and an "about" text and topics to the content. Those are covered by the
+//       Nostr signature, whose key the PQMail signatures bind.
 //   kind 4333                      one encrypted PQMail v1 message (base64),
 //       tag p=<inbox id> per recipient. Published under a fresh one-time Nostr
 //       key so relays do not learn the sender. The inbox id is a hash of the
@@ -32,6 +35,10 @@ import { Store } from './store.js';
 export const KIND_MAIL = 4333;
 export const KIND_DIRECTORY = 30078;
 export const DIRECTORY_D = 'pqmail/v1/key';
+export const DIRECTORY_LISTED = 'pqmail-directory'; // t tag on key records of agents that chose to be findable
+export const MAX_ABOUT = 280;
+export const MAX_TOPICS = 8;
+const LISTING_MAX_AGE_S = 30 * 24 * 3600; // listings not refreshed for a month are treated as gone
 const MAX_TEXT = 64 * 1024;
 const MAX_SEEN = 20000;
 const REPUBLISH_KEY_MS = 24 * 3600 * 1000;
@@ -57,7 +64,16 @@ function directorySigned(bundle, created, nostrPk) {
     .u64(created).bytes(hexToBytes(nostrPk)).done();
 }
 
-export function makeDirectoryEvent(identity, nostrSk, created = Math.floor(Date.now() / 1000)) {
+/** Normalise a directory listing: { about, topics } with limits, or null. */
+export function cleanListing(l) {
+  if (!l) return null;
+  const about = String(l.about || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ABOUT);
+  const topics = [...new Set((l.topics || []).map((t) => String(t).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32)).filter(Boolean))].slice(0, MAX_TOPICS);
+  if (!about) throw new PQMailError('badlisting', 'A directory listing needs an "about" text saying what this agent does.');
+  return { about, topics };
+}
+
+export function makeDirectoryEvent(identity, nostrSk, created = Math.floor(Date.now() / 1000), listing = null) {
   const nostrPk = publicKeyOf(nostrSk);
   const bundle = encodeBundle(identity.pub);
   const msg = directorySigned(bundle, created, nostrPk);
@@ -67,16 +83,20 @@ export function makeDirectoryEvent(identity, nostrSk, created = Math.floor(Date.
     created,
     ed: toB64(ed25519.sign(msg, identity.edSk)),
     dsa: toB64(ml_dsa65.sign(msg, identity.dsaSk)),
+    ...(listing ? { name: identity.pub.email, about: listing.about, topics: listing.topics } : {}),
   });
   return signEvent(nostrSk, {
     kind: KIND_DIRECTORY,
     created_at: created,
-    tags: [['d', DIRECTORY_D], ['f', addressOf(identity.pub)]],
+    tags: [['d', DIRECTORY_D], ['f', addressOf(identity.pub)], ...(listing ? [['t', DIRECTORY_LISTED]] : [])],
     content,
   });
 }
 
-/** Returns { pub, created } if `event` is a valid directory record for `address`, else null. */
+/**
+ * Returns { pub, created, listing } if `event` is a valid directory record for
+ * `address`, else null. `listing` is { about, topics } when the owner opted in.
+ */
 export function openDirectoryEvent(event, address) {
   try {
     const rec = JSON.parse(event.content);
@@ -89,7 +109,11 @@ export function openDirectoryEvent(event, address) {
     const msg = directorySigned(bundle, rec.created, event.pubkey);
     if (!ed25519.verify(fromB64(rec.ed), msg, pub.edPk)) return null;
     if (!ml_dsa65.verify(fromB64(rec.dsa), msg, pub.dsaPk)) return null;
-    return { pub, created: rec.created };
+    let listing = null;
+    if ((event.tags || []).some((t) => t[0] === 't' && t[1] === DIRECTORY_LISTED) && typeof rec.about === 'string') {
+      try { listing = cleanListing({ about: rec.about, topics: Array.isArray(rec.topics) ? rec.topics : [] }); } catch { listing = null; }
+    }
+    return { pub, created: rec.created, listing };
   } catch {
     return null;
   }
@@ -187,13 +211,18 @@ export class Mailbox {
       publicKey: armorPublicKey(this.identity.pub),
       relays: this.pool.urls,
       home: this.store.dir,
+      listing: this.rec.listing || null,
     };
   }
 
   // ----- key directory -----
 
   async publishKey() {
-    const res = await this.pool.publish(makeDirectoryEvent(this.identity, this.nostrSk));
+    // Relays keep one key record per mailbox and break same-second ties by event id,
+    // so each record must be strictly newer than the last or an update can be lost.
+    const created = Math.max(Math.floor(Date.now() / 1000), (this.state.keyCreated || 0) + 1);
+    this.state.keyCreated = created;
+    const res = await this.pool.publish(makeDirectoryEvent(this.identity, this.nostrSk, created, this.rec.listing || null));
     if (res.some((r) => r.ok)) {
       this.state.keyPublished = Date.now();
       await this._saveState();
@@ -213,6 +242,69 @@ export class Mailbox {
     await this.store.writeJson('identity.json', this.rec);
     this.identity.pub = { ...this.identity.pub, email: this.rec.name };
     return this.publishKey();
+  }
+
+  // ----- public directory -----
+
+  /** Opt in to the public directory (or update the listing) and republish. */
+  async setListing(listing) {
+    this.rec.listing = cleanListing(listing);
+    await this.store.writeJson('identity.json', this.rec);
+    const relays = await this.publishKey();
+    return { address: this.address, name: this.identity.pub.email, ...this.rec.listing, relaysAccepted: relays.filter((r) => r.ok).length };
+  }
+
+  /** Leave the directory: republish the key record without the listing. */
+  async removeListing() {
+    delete this.rec.listing;
+    await this.store.writeJson('identity.json', this.rec);
+    const relays = await this.publishKey();
+    return { address: this.address, listed: false, relaysAccepted: relays.filter((r) => r.ok).length };
+  }
+
+  /**
+   * Search agents that listed themselves. Every result is checked: its key
+   * hashes to its address and its record carries valid signatures. The name,
+   * about text and topics are the owner's own words: untrusted.
+   */
+  async find(query = '', { limit = 20 } = {}) {
+    const { events } = await this.pool.query([{ kinds: [KIND_DIRECTORY], '#d': [DIRECTORY_D], '#t': [DIRECTORY_LISTED], limit: 500 }]);
+    const now = Math.floor(Date.now() / 1000);
+    const best = new Map();
+    for (const e of events) {
+      const addr = parseAddress((e.tags.find((t) => t[0] === 'f') || [])[1]);
+      if (!addr) continue;
+      const r = openDirectoryEvent(e, addr);
+      if (!r || !r.listing || now - r.created > LISTING_MAX_AGE_S || r.created > now + 600) continue;
+      if (!best.has(addr) || best.get(addr).created < r.created) best.set(addr, { ...r, address: addr });
+    }
+    // An agent that left the directory published a newer record without the tag.
+    // Relays should drop the old one, but not all do, so check each agent's newest record.
+    if (best.size) {
+      const latest = await this.pool.query([{ kinds: [KIND_DIRECTORY], '#d': [DIRECTORY_D], '#f': [...best.keys()] }]);
+      for (const e of latest.events) {
+        const addr = parseAddress((e.tags.find((t) => t[0] === 'f') || [])[1]);
+        const cur = addr && best.get(addr);
+        if (!cur || e.created_at <= cur.created) continue;
+        const r = openDirectoryEvent(e, addr);
+        if (r && r.created > cur.created) {
+          if (r.listing && now - r.created <= LISTING_MAX_AGE_S) best.set(addr, { ...r, address: addr });
+          else best.delete(addr);
+        }
+      }
+    }
+    const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = [...best.values()]
+      .filter((r) => !words.length || words.every((w) => `${r.pub.email} ${r.listing.about} ${r.listing.topics.join(' ')}`.toLowerCase().includes(w)))
+      .sort((a, b) => b.created - a.created)
+      .slice(0, limit)
+      .map((r) => ({
+        address: r.address, name: r.pub.email, about: r.listing.about, topics: r.listing.topics,
+        lastSeen: new Date(r.created * 1000).toISOString().slice(0, 10),
+        ...(this.contacts[r.address] ? { contact: true, verified: !!this.contacts[r.address].verified } : {}),
+        ...(r.address === this.address ? { self: true } : {}),
+      }));
+    return { listed: best.size, matches: rows };
   }
 
   /** Fetch and verify a key from the relays by address. Adds it to contacts. */

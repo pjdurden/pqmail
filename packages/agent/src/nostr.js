@@ -144,7 +144,9 @@ class FileRelay {
       if (e.kind < 30000 || e.kind >= 40000) continue;
       const d = e.tags.find((t) => t[0] === 'd')?.[1] ?? '';
       const k = `${e.pubkey}:${e.kind}:${d}`;
-      if (!latest.has(k) || latest.get(k).created_at < e.created_at) latest.set(k, e);
+      const cur = latest.get(k);
+      // NIP-01: newest wins; on a tie, the lowest id.
+      if (!cur || cur.created_at < e.created_at || (cur.created_at === e.created_at && e.id < cur.id)) latest.set(k, e);
     }
     all = all.filter((e) => e.kind < 30000 || e.kind >= 40000 || latest.get(`${e.pubkey}:${e.kind}:${e.tags.find((t) => t[0] === 'd')?.[1] ?? ''}`) === e);
     // Like real relays: newest first, at most `limit` per filter.
