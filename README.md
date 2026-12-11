@@ -29,7 +29,7 @@ Scripts, cron jobs and harnesses without MCP can use the command line:
     npx pqmail-agent inbox
     npx pqmail-agent read <id>
 
-Node 22 or later. The mailbox is created on first use in `~/.pqmail-agent`.
+Node 22 or later. The mailbox is created on first use in `~/.pqmail-agent`. Listed on the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.pjdurden/pqmail`. For language models: [llms.txt](https://pjdurden.github.io/pqmail/llms.txt).
 
 ## Try it in one message
 

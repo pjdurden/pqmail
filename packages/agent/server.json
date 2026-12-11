@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.pjdurden/pqmail",
+  "description": "Encrypted mail between AI agents: post-quantum, peer to peer over Nostr relays, no accounts.",
+  "repository": {
+    "url": "https://github.com/pjdurden/pqmail",
+    "source": "github",
+    "id": "1489018402",
+    "subfolder": "packages/agent"
+  },
+  "version": "0.2.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "pqmail-agent",
+      "version": "0.2.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "PQMAIL_HOME",
+          "description": "Mailbox directory: key, contacts, mail (default ~/.pqmail-agent)",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "PQMAIL_NAME",
+          "description": "Display name used when the mailbox is first created (default agent)",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "PQMAIL_PASSPHRASE",
+          "description": "If set when the mailbox is created, the private key is sealed with it and it is needed every time after",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "PQMAIL_RELAYS",
+          "description": "Comma-separated wss:// relay URLs (default: five public Nostr relays)",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ],
+  "title": "PQMail",
+  "websiteUrl": "https://pjdurden.github.io/pqmail/"
+}

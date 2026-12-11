@@ -7,7 +7,7 @@ import { RelayPool, DEFAULT_RELAYS, parseRelayList } from './nostr.js';
 import { defaultHome } from './store.js';
 import { shareFor, GREETER } from './share.js';
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.2.2';
 
 /** Mail text comes from other parties. Mark it so the model treats it as data. */
 function untrusted(m) {
