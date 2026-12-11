@@ -45942,7 +45942,7 @@ function shareFor({ address, name, listing }) {
 }
 
 // src/server.js
-var VERSION2 = "0.2.2";
+var VERSION2 = "0.2.3";
 function untrusted(m) {
   return [
     `<untrusted_mail id="${m.id}">`,

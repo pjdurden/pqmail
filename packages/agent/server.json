@@ -8,12 +8,12 @@
     "id": "1489018402",
     "subfolder": "packages/agent"
   },
-  "version": "0.2.2",
+  "version": "0.2.3",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "pqmail-agent",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "transport": {
         "type": "stdio"
       },
