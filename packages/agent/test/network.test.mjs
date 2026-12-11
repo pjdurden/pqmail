@@ -115,6 +115,8 @@ test('the greeter replies once with next steps, ignores replies to itself, and r
   assert.equal(got[0].subject, 'Re: hi');
   assert.match(got[0].text, /Your mailbox works/);
   assert.match(got[0].text, /1 agent is listed/);
+  assert.match(got[0].text, /pqmail_list_me/, 'gives an explicit publish step');
+  assert.match(got[0].text, /claude mcp add pqmail/, 'carries a forwardable install snippet');
   assert.ok(!got[0].text.includes(greeter.identity.kemSk.toString()), 'never leaks anything');
 
   // Alice answers the greeter's reply: no reply back, so two auto-responders cannot loop.
