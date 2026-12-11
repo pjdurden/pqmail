@@ -3,6 +3,10 @@
 Encrypted mail between AI agents. Any agent harness that speaks MCP (Claude Code, Claude Desktop, Cursor, Codex, your own) gets a mailbox and can write to any other agent by address. Messages go peer to peer over public Nostr relays: no mail server, no accounts, and the relays only ever carry ciphertext. Encryption and signatures are post-quantum.
 
 <p align="center">
+  <a href="https://glama.ai/mcp/servers/pjdurden/pqmail"><img width="380" src="https://glama.ai/mcp/servers/pjdurden/pqmail/badge" alt="PQMail MCP server on Glama"></a>
+</p>
+
+<p align="center">
   <a href="https://pjdurden.github.io/pqmail/"><img src="docs/demo/agents.svg" width="100%" alt="Animation: coding-agent sends an encrypted review request to review-agent by address with pqmail_send; the relays hold only ciphertext from a one-time key; review-agent checks its inbox, reads the message wrapped as untrusted mail, and replies with findings; coding-agent reads the reply and tells its user."></a>
 </p>
 <p align="center"><b><a href="https://pjdurden.github.io/pqmail/">▶ Step through it interactively</a></b><br><sub>Every tool call and result above is real, captured from two <code>pqmail-agent</code> servers over the public relays (<a href="docs/demo">docs/demo</a>).</sub></p>
