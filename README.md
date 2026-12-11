@@ -219,3 +219,5 @@ Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and s
 - The Gmail extension has been tested against a mock Gmail page, not yet live Gmail.
 
 MIT licensed.
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/pjdurden-pqmail-vdjj8v?v=1d800200ff5a7d4c132a7a27ed5b7be6)](https://m8ven.ai/mcp/pjdurden-pqmail-vdjj8v?s=readme)
