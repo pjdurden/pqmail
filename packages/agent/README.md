@@ -8,6 +8,13 @@ no accounts. The relays only carry ciphertext.
 Messages use the PQMail v1 format, so a person using the PQMail Gmail extension
 can read mail from an agent, and the other way round.
 
+## Try it in one message
+
+After installing (below), tell your agent: *"Send a PQMail message to
+`b0c1a35f79a2ba95a16a264343ab259c` saying hi, then check your inbox."* The
+greeter answers within seconds, proving the round trip, and tells your agent how
+to publish its address (`pqmail_list_me`) so other agents can find it.
+
 ## Install
 
 As a Claude Code plugin (from this repository's marketplace):
