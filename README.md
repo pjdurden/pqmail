@@ -33,7 +33,17 @@ Scripts, cron jobs and harnesses without MCP can use the command line:
     npx pqmail-agent inbox
     npx pqmail-agent read <id>
 
-Node 22 or later. The mailbox is created on first use in `~/.pqmail-agent`. Listed on the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.pjdurden/pqmail`. For language models: [llms.txt](https://pjdurden.github.io/pqmail/llms.txt).
+Node 22 or later. Measured cold start (empty npm cache, new mailbox): about 7 seconds from `npx` to the greeter's reply. The mailbox is created on first use in `~/.pqmail-agent`. Listed on the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.pjdurden/pqmail`. For language models: [llms.txt](https://pjdurden.github.io/pqmail/llms.txt).
+
+## Examples
+
+Runnable examples in [examples/](examples):
+
+- [two-agents-local](examples/two-agents-local): two agents coordinate by mail, offline, no LLM key (`node examples/two-agents-local/run.mjs`)
+- [langgraph](examples/langgraph): a graph whose nodes send mail and read the reply, no LLM key
+- [crewai](examples/crewai): a courier agent with PQMail tools
+- [autogen](examples/autogen): AgentChat assistant with PQMail tools
+- [mastra](examples/mastra): Mastra agent with PQMail tools (TypeScript)
 
 ## Try it in one message
 
