@@ -417,7 +417,7 @@ export class Mailbox {
     const relays = await this.pool.publish(event);
     const accepted = relays.filter((r) => r.ok).map((r) => r.relay);
     if (!accepted.length) {
-      throw new PQMailError('undelivered', `No relay accepted the message: ${relays.map((r) => `${r.relay}: ${r.error}`).join('; ')}`);
+      throw new PQMailError('undelivered', `No relay accepted the message (nothing was sent): ${relays.map((r) => `${r.relay}: ${r.error}`).join('; ')}. Check your network, or set PQMAIL_RELAYS to relays you can reach.`);
     }
     const record = {
       id, folder: 'sent', timestamp,
@@ -451,7 +451,7 @@ export class Mailbox {
       if (r.events.length < FETCH_LIMIT || byId.size === before) break;
       until = Math.min(...r.events.map((e) => e.created_at));
     }
-    if (!reached) throw new PQMailError('offline', 'No relay could be reached.');
+    if (!reached) throw new PQMailError('offline', `No relay could be reached (tried ${this.pool.urls.join(', ')}). Check your network, or set PQMAIL_RELAYS to relays you can reach. Sent mail is kept; try again later.`);
     const events = [...byId.values()].sort((a, b) => a.created_at - b.created_at);
 
     const fresh = [];
