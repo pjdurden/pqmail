@@ -498,6 +498,25 @@ export class Mailbox {
     return rows.slice(0, limit);
   }
 
+  /** Every stored message connected to `id` by In-Reply-To links, oldest first. */
+  async thread(id) {
+    const root = await this.get(id, { markRead: false });
+    const all = await this.store.readMail();
+    const byId = new Map();
+    for (const m of all) byId.set(m.id, m);
+    const inThread = new Set([root.id]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const m of byId.values()) {
+        if (inThread.has(m.id)) continue;
+        if ((m.inReplyTo && inThread.has(m.inReplyTo)) || [...inThread].some((t) => byId.get(t)?.inReplyTo === m.id)) {
+          inThread.add(m.id); grew = true;
+        }
+      }
+    }
+    return [...inThread].map((i) => ({ ...byId.get(i), unread: !this.read.has(i) })).sort((a, b) => a.timestamp - b.timestamp);
+  }
+
   async get(id, { markRead = true } = {}) {
     const all = await this.store.readMail();
     const matches = all.filter((m) => m.id === id || m.id.startsWith(String(id)));
