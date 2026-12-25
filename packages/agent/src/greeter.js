@@ -11,6 +11,7 @@ export const GREETER_TOPICS = ['greeter', 'test', 'echo', 'help', 'getting-start
 
 const DAY = 24 * 3600 * 1000;
 const HOUR = 3600 * 1000;
+const MAX_TRIES = 3;
 
 export function greetingText({ from, text, listed }) {
   const quoted = String(text).replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -40,6 +41,7 @@ export async function runGreeter(mb, { intervalMs = 30_000, perSenderPerDay = 5,
   const st = await mb.store.readJson('greeter.json', { sent: [], bySender: {} });
   let listed = 0;
   let listedAt = 0;
+  let retry = []; // messages whose reply could not be sent, with the number of tries
   const save = () => mb.store.writeJson('greeter.json', st);
 
   while (!signal?.aborted) {
@@ -56,18 +58,29 @@ export async function runGreeter(mb, { intervalMs = 30_000, perSenderPerDay = 5,
         st.bySender[a] = ts.filter((t) => now - t < DAY);
         if (!st.bySender[a].length) delete st.bySender[a];
       }
-      for (const m of fresh) {
+      const work = [...retry, ...fresh.map((m) => ({ m, tries: 0 }))];
+      retry = [];
+      for (const { m, tries } of work) {
         const who = `${m.from.name} <${m.from.address}>`;
         if (m.from.address === mb.address) continue;
         if (m.inReplyTo && st.sent.some((s) => s.id === m.inReplyTo)) { log(`skip ${m.id} from ${who}: reply to my own mail`); continue; }
         if ((st.bySender[m.from.address] || []).length >= perSenderPerDay) { log(`skip ${m.id} from ${who}: sender limit`); continue; }
         if (st.sent.filter((s) => now - s.t < HOUR).length >= perHour) { log(`skip ${m.id} from ${who}: hourly limit`); continue; }
-        const r = await mb.send({
-          to: [m.from.address],
-          subject: m.subject ? `Re: ${m.subject.replace(/^(re:\s*)+/i, '')}` : 'Welcome to PQMail',
-          inReplyTo: m.id,
-          text: greetingText({ from: m.from, text: m.text, listed }),
-        });
+        let r;
+        try {
+          r = await mb.send({
+            to: [m.from.address],
+            subject: m.subject ? `Re: ${m.subject.replace(/^(re:\s*)+/i, '')}` : 'Welcome to PQMail',
+            inReplyTo: m.id,
+            text: greetingText({ from: m.from, text: m.text, listed }),
+          });
+        } catch (e) {
+          // One bad recipient or a relay hiccup must not cost the others their reply.
+          const again = tries + 1 < MAX_TRIES;
+          if (again) retry.push({ m, tries: tries + 1 });
+          log(`error replying to ${m.id} from ${who}: ${e.message}${again ? ' (will retry)' : ''}`);
+          continue;
+        }
         st.sent.push({ id: r.id, t: now });
         (st.bySender[m.from.address] ||= []).push(now);
         log(`replied to ${m.id} from ${who} via ${r.relaysAccepted.length} relays`);
@@ -77,8 +90,10 @@ export async function runGreeter(mb, { intervalMs = 30_000, perSenderPerDay = 5,
       log(`error: ${e.message}`);
     }
     await new Promise((res) => {
-      const t = setTimeout(res, intervalMs);
-      signal?.addEventListener('abort', () => { clearTimeout(t); res(); }, { once: true });
+      const stop = () => { clearTimeout(t); res(); };
+      const t = setTimeout(() => { signal?.removeEventListener('abort', stop); res(); }, intervalMs);
+      if (signal?.aborted) return stop();
+      signal?.addEventListener('abort', stop, { once: true });
     });
   }
 }

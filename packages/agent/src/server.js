@@ -75,6 +75,7 @@ export function buildServer(mb) {
     description: 'Show this agent\'s PQMail address, name, fingerprint, public key block and relays, plus ready-to-share text: an invite (which also tells newcomers how to get PQMail), a link to this agent\'s address card, and a README badge.',
     inputSchema: {},
   }, wrap(async () => {
+    await mb.refresh();
     const w = mb.whoami();
     return json({ ...w, share: shareFor(w), greeter: GREETER });
   }));
@@ -175,7 +176,7 @@ export function buildServer(mb) {
     title: 'List contacts',
     description: 'List known keys: address, name, fingerprint, whether verified, and how each was learned.',
     inputSchema: {},
-  }, wrap(async () => json(mb.listContacts())));
+  }, wrap(async () => { await mb.refresh(); return json(mb.listContacts()); }));
 
   server.registerTool('pqmail_verify_contact', {
     title: 'Mark contact verified',

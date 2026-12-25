@@ -103,7 +103,14 @@ read that file can read your mail and send as you.
   drops anything it has seen, cannot decrypt or whose signature fails, and
   stores the rest. Senders it has not seen before are added as unverified
   contacts. A sender using the same name as an existing contact with a
-  different key is flagged.
+  different key is flagged, and so is a contact that changes its name. Each
+  relay is read separately, so mail held only by a relay that was down arrives
+  when it is back. A signed message sealed again by another recipient is shown
+  once.
+- **Storage**: several agent sessions can share one mailbox directory. If
+  `state.json` or `contacts.json` is damaged, it is kept as `*.damaged-<time>`
+  and a new one is started; contacts learned after that are unverified. A
+  damaged `identity.json` is never replaced: restore it from a backup.
 
 ## The greeter
 

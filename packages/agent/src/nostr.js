@@ -16,6 +16,10 @@ const te = new TextEncoder();
 
 /** Largest event content we will accept from a relay (bytes of JSON text). */
 export const MAX_EVENT_CONTENT = 256 * 1024;
+/** Longer relay messages are dropped unparsed; an event that fits the limit above is far shorter. */
+const MAX_FRAME = 1024 * 1024;
+/** Events read for one query without a limit before the relay is cut off. */
+const MAX_EVENTS = 5000;
 
 export const publicKeyOf = (sk) => bytesToHex(schnorr.getPublicKey(sk));
 
@@ -30,16 +34,33 @@ export function signEvent(sk, { kind, tags = [], content = '', created_at = Math
   return { id: bytesToHex(hash), ...e, sig: bytesToHex(schnorr.sign(hash, sk)) };
 }
 
+const isHex = (v, n) => typeof v === 'string' && v.length === n && /^[0-9a-f]+$/.test(v);
+
+/** True if `e` has the shape of a Nostr event within our limits. Says nothing about its signature. */
+function isEvent(e) {
+  return !!e && typeof e === 'object'
+    && typeof e.content === 'string' && e.content.length <= MAX_EVENT_CONTENT
+    && Number.isSafeInteger(e.kind) && Number.isSafeInteger(e.created_at)
+    && Array.isArray(e.tags) && e.tags.every((t) => Array.isArray(t) && t.every((v) => typeof v === 'string'))
+    && isHex(e.id, 64) && isHex(e.pubkey, 64) && isHex(e.sig, 128);
+}
+
+const checked = new Set(); // signatures already found good: the same event comes from several relays
+const MAX_CHECKED = 10000;
+
 /** Check shape, id and signature of an event received from a relay. */
 export function verifyEvent(e) {
   try {
-    if (!e || typeof e !== 'object') return false;
-    if (typeof e.content !== 'string' || e.content.length > MAX_EVENT_CONTENT) return false;
-    if (!Number.isInteger(e.kind) || !Number.isInteger(e.created_at) || !Array.isArray(e.tags)) return false;
-    if (!/^[0-9a-f]{64}$/.test(e.id) || !/^[0-9a-f]{64}$/.test(e.pubkey) || !/^[0-9a-f]{128}$/.test(e.sig)) return false;
+    if (!isEvent(e)) return false;
     const hash = eventHash(e);
     if (bytesToHex(hash) !== e.id) return false;
-    return schnorr.verify(hexToBytes(e.sig), hash, hexToBytes(e.pubkey));
+    // The id was just recomputed from the content, so these two name one exact check.
+    const key = e.id + e.sig;
+    if (checked.has(key)) return true;
+    if (!schnorr.verify(hexToBytes(e.sig), hash, hexToBytes(e.pubkey))) return false;
+    if (checked.size >= MAX_CHECKED) checked.clear();
+    checked.add(key);
+    return true;
   } catch {
     return false;
   }
@@ -82,6 +103,7 @@ class WsRelay {
       ws.onclose = () => finish({ ok: false, error: 'closed' });
       ws.onopen = () => onOpen(ws);
       ws.onmessage = (m) => {
+        if (typeof m.data === 'string' && m.data.length > MAX_FRAME) return;
         let d;
         try { d = JSON.parse(typeof m.data === 'string' ? m.data : ''); } catch { return; }
         if (!Array.isArray(d)) return;
@@ -100,10 +122,14 @@ class WsRelay {
 
   async query(filters) {
     const events = [];
+    const max = filters.every((f) => f.limit) ? filters.reduce((n, f) => n + f.limit, 0) : MAX_EVENTS;
     const r = await this._session(
       (ws) => ws.send(JSON.stringify(['REQ', 'q', ...filters])),
       (d) => {
-        if (d[0] === 'EVENT' && d[1] === 'q') { events.push(d[2]); return null; }
+        if (d[0] === 'EVENT' && d[1] === 'q') {
+          events.push(d[2]);
+          return events.length >= max ? { ok: true } : null; // all we asked for: do not wait for more
+        }
         if (d[0] === 'EOSE' && d[1] === 'q') return { ok: true };
         if (d[0] === 'CLOSED' && d[1] === 'q') return { ok: false, error: String(d[2] || 'closed') };
         return null;
@@ -122,7 +148,10 @@ class FileRelay {
 
   async _all() {
     try {
-      return (await readFile(this.file, 'utf8')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+      // Another process may be halfway through a line, or have died there: skip it.
+      return (await readFile(this.file, 'utf8')).split('\n').flatMap((l) => {
+        try { const e = JSON.parse(l); return isEvent(e) ? [e] : []; } catch { return []; }
+      });
     } catch (e) {
       if (e.code === 'ENOENT') return [];
       throw e;
@@ -189,17 +218,25 @@ export class RelayPool {
     return res.map((r, i) => ({ relay: this.urls[i], ...r }));
   }
 
+  /**
+   * Ask one relay. Returns { ok, events, error? } with the events verified and
+   * de-duplicated. `ok` means the relay answered in full; without it, `events`
+   * holds whatever arrived first.
+   */
+  async queryRelay(url, filters) {
+    const r = await this.relays[this.urls.indexOf(url)].query(filters).catch((e) => ({ ok: false, error: String(e.message || e), events: [] }));
+    const byId = new Map();
+    for (const e of r.events) {
+      if (isEvent(e) && !byId.has(e.id) && filters.some((f) => matches(f, e)) && verifyEvent(e)) byId.set(e.id, e);
+    }
+    return { ...r, events: [...byId.values()] };
+  }
+
   /** Returns { events (verified, de-duplicated), reached (relay count that answered) }. */
   async query(filters) {
-    const res = await Promise.all(this.relays.map((r) => r.query(filters).catch(() => ({ ok: false, events: [] }))));
+    const res = await Promise.all(this.urls.map((u) => this.queryRelay(u, filters)));
     const byId = new Map();
-    let reached = 0;
-    for (const r of res) {
-      if (r.ok || r.events.length) reached++;
-      for (const e of r.events) {
-        if (!byId.has(e.id) && filters.some((f) => matches(f, e)) && verifyEvent(e)) byId.set(e.id, e);
-      }
-    }
-    return { events: [...byId.values()], reached };
+    for (const r of res) for (const e of r.events) byId.set(e.id, e);
+    return { events: [...byId.values()], reached: res.filter((r) => r.ok || r.events.length).length };
   }
 }
