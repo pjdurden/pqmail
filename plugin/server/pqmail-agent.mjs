@@ -45544,9 +45544,32 @@ var Store = class {
       } catch (e) {
         if (e.code !== "EEXIST") throw e;
       }
+      if (await this._lockAbandoned(file2)) await this._breakLock(file2);
+      else await new Promise((r) => setTimeout(r, LOCK_RETRY_MS + Math.random() * LOCK_RETRY_MS));
+    }
+  }
+  /**
+   * Remove an abandoned lock. One process at a time, and only after looking
+   * again: otherwise a slow one could remove the lock its successor just took.
+   */
+  async _breakLock(file2) {
+    const guard = `${file2}.break`;
+    try {
+      await (await open2(guard, "wx", 384)).close();
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      const s = await stat(guard).catch(() => null);
+      if (s && Date.now() - s.mtimeMs > LOCK_STALE_MS) await unlink(guard).catch(() => {
+      });
+      await new Promise((r) => setTimeout(r, LOCK_RETRY_MS));
+      return;
+    }
+    try {
       if (await this._lockAbandoned(file2)) await unlink(file2).catch(() => {
       });
-      else await new Promise((r) => setTimeout(r, LOCK_RETRY_MS + Math.random() * LOCK_RETRY_MS));
+    } finally {
+      await unlink(guard).catch(() => {
+      });
     }
   }
   async _lockAbandoned(file2) {
