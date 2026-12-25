@@ -3,6 +3,7 @@
 // Gmail page cannot look into.
 import { findBlocks, ANY_BEGIN } from 'pqmail/armor';
 import { toB64 } from 'pqmail/bytes';
+import { findEmails } from './emails.js';
 
 const send = (msg) => chrome.runtime.sendMessage(msg).catch(() => ({ ok: false, code: 'gone', error: 'PQMail was updated. Reload this tab.' }));
 const pending = new Map(); // frame id -> { kind, b64, fromEmail, iframe } or { compose }
@@ -33,13 +34,19 @@ function toast(text) {
 
 const COMPOSE_SEL = 'div[contenteditable="true"][role="textbox"], div[contenteditable="true"][g_editable="true"]';
 
+const composeBars = new WeakMap(); // compose body -> its bar
+
 function scanCompose() {
   for (const body of document.querySelectorAll(COMPOSE_SEL)) {
     if (body.closest('.pqmail-ui')) continue;
     if (!body.dataset.pqmailId) body.dataset.pqmailId = newId();
-    const prev = body.previousElementSibling;
-    if (prev && prev.classList.contains('pqmail-bar')) continue;
-    body.parentElement.insertBefore(composeBar(body), body);
+    // Gmail may put other nodes between the two, so do not look at siblings.
+    const old = composeBars.get(body);
+    if (old && old.parentElement === body.parentElement) continue;
+    if (old) old.remove();
+    const bar = composeBar(body);
+    composeBars.set(body, bar);
+    body.parentElement.insertBefore(bar, body);
   }
 }
 
@@ -53,8 +60,6 @@ function composeBar(body) {
   return bar;
 }
 
-const EMAIL_RE = /[^\s<>"',;:()]+@[^\s<>"',;:()]+\.[^\s<>"',;:()]+/g;
-
 /** Best-effort read of the To/Cc/Bcc addresses of the compose window that owns `body`. */
 function composeRecipients(body) {
   let root = body.parentElement;
@@ -63,7 +68,7 @@ function composeRecipients(body) {
   }
   if (!root) return [];
   const found = new Set();
-  const add = (s) => { for (const m of String(s || '').match(EMAIL_RE) || []) found.add(m.toLowerCase()); };
+  const add = (s) => { for (const m of findEmails(s)) found.add(m); };
   for (const field of root.querySelectorAll('[name="to"], [name="cc"], [name="bcc"]')) {
     if ('value' in field) add(field.value);
     for (const chip of field.querySelectorAll('[data-hovercard-id], [email], [data-email]')) {
@@ -144,17 +149,31 @@ function senderOf(box) {
   return email && email.includes('@') ? email.toLowerCase() : null;
 }
 
+const readBars = new Map(); // message body -> { bar, sig }
+
+function removeReadBar(box) {
+  const old = readBars.get(box);
+  if (!old) return;
+  for (const [id, p] of pending) if (p.iframe && old.bar.contains(p.iframe)) pending.delete(id);
+  old.bar.remove();
+  readBars.delete(box);
+}
+
 function scanRead() {
-  for (const box of messageContainers()) {
+  const boxes = messageContainers();
+  // Bodies that left the page or no longer hold a block: do not leave a
+  // decrypted message standing above other text.
+  for (const box of [...readBars.keys()]) if (!boxes.has(box)) removeReadBar(box);
+  for (const box of boxes) {
     const blocks = findBlocks(box.innerText);
-    const sig = blocks.map((b) => b.type + b.bytes.length).join(',');
-    let bar = box.previousElementSibling;
-    if (!(bar && bar.classList.contains('pqmail-readbar'))) bar = null;
-    if (bar && bar.dataset.sig === sig) continue;
-    if (bar) bar.remove();
+    // The whole content, not just its size: messages of equal length are common.
+    const sig = blocks.map((b) => b.type + toB64(b.bytes)).join(',');
+    const old = readBars.get(box);
+    if (old && old.sig === sig && old.bar.parentElement === box.parentElement) continue;
+    removeReadBar(box);
     if (!blocks.length) continue;
-    bar = el('div', 'pqmail-ui pqmail-readbar');
-    bar.dataset.sig = sig;
+    const bar = el('div', 'pqmail-ui pqmail-readbar');
+    readBars.set(box, { bar, sig });
     const row = el('div', 'pqmail-bar');
     bar.appendChild(row);
     const fromEmail = senderOf(box);

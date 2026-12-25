@@ -183,6 +183,80 @@ try {
   await aMail3.screenshot({ path: SHOTS + 'key-changed.png', fullPage: true });
   step('changed key for a saved contact shows a warning');
 
+  // --- Gmail rebuilds its page all the time: the buttons must follow ---
+  const aMail4 = await gmail(alice, ["o'brien@example.com", 'bob@gmail.com']);
+  // A node put between our bar and the compose body must not add a second bar.
+  await aMail4.evaluate(() => { const b = document.querySelector('[contenteditable="true"]'); b.parentElement.insertBefore(document.createElement('span'), b); });
+  await aMail4.waitForTimeout(700);
+  assert.equal(await aMail4.locator('.pqmail-ui.pqmail-bar').count(), 1, 'one bar per compose window');
+  step('compose bar is not duplicated when the page changes around it');
+
+  // An address with an apostrophe is taken over whole.
+  await aMail4.getByRole('button', { name: /Write encrypted message/ }).click();
+  const ed4 = aMail4.frameLocator('.pqmail-editor-frame');
+  await ed4.locator('#to').waitFor();
+  assert.equal(await ed4.locator('#to').inputValue(), "o'brien@example.com, bob@gmail.com");
+  // Addresses pasted with names, as mail programs copy them.
+  await ed4.locator('#to').fill('"Bob B." <Bob@Gmail.com>, Alice <alice@gmail.com>');
+  await ed4.getByText('alice@gmail.com: you').waitFor();
+  await ed4.getByText('bob@gmail.com: verified key').waitFor();
+  assert.equal(await ed4.locator('#app .badge').count(), 2, 'names are not taken for addresses');
+  const SECOND = 'Second message, same length as the first?';
+  await ed4.locator('#text').fill(SECOND);
+  await ed4.locator('#encrypt').click();
+  await aMail4.waitForSelector('.pqmail-overlay', { state: 'detached' });
+  const secondText = await aMail4.evaluate(() => window.composeText());
+  step('recipient addresses are read correctly');
+
+  // The same message body element now shows another message of the same size.
+  await aMail4.evaluate(() => window.clearCompose());
+  await aMail4.getByRole('button', { name: /Write encrypted message/ }).click();
+  await ed4.locator('#to').fill('alice@gmail.com, bob@gmail.com');
+  await ed4.locator('#text').fill(SECOND.replace('Second', 'Third!'));
+  await ed4.locator('#encrypt').click();
+  await aMail4.waitForSelector('.pqmail-overlay', { state: 'detached' });
+  const thirdText = await aMail4.evaluate(() => window.composeText());
+  assert.equal(secondText.trim().length, thirdText.trim().length);
+  await aMail4.evaluate((t) => window.addMessage('alice@gmail.com', t), secondText);
+  await aMail4.getByRole('button', { name: /Decrypt message/ }).click();
+  await viewer(aMail4).getByText(SECOND).waitFor();
+  await aMail4.evaluate((t) => {
+    const box = document.querySelector('.a3s'); box.replaceChildren();
+    for (const line of t.split('\n')) { const d = document.createElement('div'); d.textContent = line; box.append(d); }
+  }, thirdText);
+  await aMail4.waitForTimeout(700);
+  assert.equal(await aMail4.locator('.pqmail-readbar').count(), 1);
+  assert.equal(await aMail4.locator('.pqmail-viewer-frame').count(), 0, 'the old plaintext is not left above another message');
+  await aMail4.getByRole('button', { name: /Decrypt message/ }).click();
+  await viewer(aMail4).getByText(SECOND.replace('Second', 'Third!')).waitFor();
+  step('a changed message gets a new button');
+
+  // Key and message in one mail, with parts of it folded away.
+  await aMail4.evaluate(({ k, m }) => {
+    window.addMessage('bob@gmail.com', k + '\n' + m);
+    window.addMessage('bob@gmail.com', m);
+    document.querySelectorAll('.a3s')[2].style.display = 'none';
+  }, { k: keyText, m: msgText });
+  await aMail4.locator('.pqmail-readbar').nth(2).waitFor();
+  assert.deepEqual(await aMail4.locator('.pqmail-readbar').nth(1).getByRole('button').allInnerTexts(), ['🔑 View public key', '🔓 Decrypt message']);
+  assert.equal(await aMail4.locator('.pqmail-readbar').nth(2).getByRole('button').count(), 1);
+  step('several blocks and hidden messages get the right buttons');
+
+  await aMail4.evaluate(() => { document.querySelector('.a3s').textContent = 'just text now'; });
+  await aMail4.waitForTimeout(700);
+  assert.equal(await aMail4.locator('.pqmail-readbar').count(), 2);
+  assert.equal(await aMail4.locator('.pqmail-viewer-frame').count(), 0);
+  step('the panel goes away with its message');
+
+  // Two contacts saved at the same moment are both kept.
+  const both = await alice.ctx.newPage();
+  await both.goto(alice.url('options.html'));
+  await both.evaluate((k) => Promise.all(['p1@example.com', 'p2@example.com', 'p3@example.com'].map((email) => chrome.runtime.sendMessage({ type: 'addContactFromText', text: k, email }))), fakeKey);
+  await both.reload();
+  await both.getByText('p3@example.com').waitFor();
+  assert.equal(await both.getByText(/^p[123]@example.com$/).count(), 3);
+  step('contacts saved at once are all kept');
+
   // --- Recovery file restores the same key on a fresh profile ---
   const [dl] = await Promise.all([b.page.waitForEvent('download'), b.page.click('#export')]);
   const recPath = join(dirs[1], 'recovery.json');

@@ -1,6 +1,7 @@
 // Isolated compose frame. The plaintext is typed here, on the extension's
 // origin, and only the encrypted block is handed back to the Gmail page.
 import { send, h, clear, unlockForm, setupNeeded } from './common.js';
+import { parseRecipients as parseEmails } from '../emails.js';
 
 const app = document.getElementById('app');
 let params = { id: '', to: [] };
@@ -8,7 +9,6 @@ try { params = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch {
 const GMAIL_CLIP_BYTES = 95 * 1024; // Gmail hides the rest of a message beyond ~102 KB
 
 const close = () => send({ type: 'frameClose', id: params.id });
-const parseEmails = (s) => [...new Set(s.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
 
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !document.getElementById('text')?.value) close(); });
 

@@ -17,6 +17,14 @@ const local = {
 };
 
 async function getContacts() { return (await local.get('contacts')) || {}; }
+
+let contactQueue = Promise.resolve();
+/** Run `fn` on the contacts with no other change in between; two at once would drop one. */
+function withContacts(fn) {
+  const run = contactQueue.then(async () => fn(await getContacts()));
+  contactQueue = run.catch(() => {});
+  return run;
+}
 async function getSettings() { return { autoLockMin: DEFAULT_AUTOLOCK_MIN, ...((await local.get('settings')) || {}) }; }
 
 async function armAutoLock() {
@@ -191,16 +199,17 @@ const pageHandlers = {
     const pub = F.decodeBundle(F.fromB64(b64));
     email = F.normEmail(email);
     if (!email) return fail('email', 'No email address for this key.');
-    const contacts = await getContacts();
     const fp = F.fingerprint(pub);
-    if (contacts[email]) {
-      const same = contactView(email, contacts[email]).fingerprint === fp;
-      if (same) return ok({ fingerprint: fp, unchanged: true });
-      if (!replace) return fail('different', 'A different key is already saved for this address.');
-    }
-    contacts[email] = { bundle: F.toB64(F.encodeBundle({ ...pub, email })), addedAt: Date.now(), verified: false };
-    await local.set('contacts', contacts);
-    return ok({ fingerprint: fp });
+    return withContacts(async (contacts) => {
+      if (contacts[email]) {
+        const same = contactView(email, contacts[email]).fingerprint === fp;
+        if (same) return ok({ fingerprint: fp, unchanged: true });
+        if (!replace) return fail('different', 'A different key is already saved for this address.');
+      }
+      contacts[email] = { bundle: F.toB64(F.encodeBundle({ ...pub, email })), addedAt: Date.now(), verified: false };
+      await local.set('contacts', contacts);
+      return ok({ fingerprint: fp });
+    });
   },
 
   async addContactFromText({ text, email }) {
@@ -211,19 +220,21 @@ const pageHandlers = {
   },
 
   async setVerified({ email, verified }) {
-    const contacts = await getContacts();
     email = F.normEmail(email);
-    if (!contacts[email]) return fail('missing', 'No such contact.');
-    contacts[email].verified = !!verified;
-    await local.set('contacts', contacts);
-    return ok();
+    return withContacts(async (contacts) => {
+      if (!contacts[email]) return fail('missing', 'No such contact.');
+      contacts[email].verified = !!verified;
+      await local.set('contacts', contacts);
+      return ok();
+    });
   },
 
   async deleteContact({ email }) {
-    const contacts = await getContacts();
-    delete contacts[F.normEmail(email)];
-    await local.set('contacts', contacts);
-    return ok();
+    return withContacts(async (contacts) => {
+      delete contacts[F.normEmail(email)];
+      await local.set('contacts', contacts);
+      return ok();
+    });
   },
 
   async encrypt({ recipients, text }) {

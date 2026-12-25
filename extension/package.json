@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "icons": "node scripts/icons.mjs",
+    "test": "node --test test/*.test.mjs",
     "e2e": "node build.mjs && node test/e2e.mjs"
   },
   "dependencies": { "pqmail": "^0.1.1" },
