@@ -21,14 +21,28 @@ export async function sealMaster(master, passphrase, params = DEFAULT_KDF) {
   return { v: 1, kdf: 'argon2id', ...params, salt: toB64(salt), nonce: toB64(nonce), ct: toB64(ct) };
 }
 
+const unsupported = () => Object.assign(new Error('Unsupported key file.'), { code: 'unsupported' });
+
+function field(value, minLength, maxLength = minLength) {
+  let b;
+  try { b = typeof value === 'string' && fromB64(value); } catch { /* not base64 */ }
+  if (!b || b.length < minLength || b.length > maxLength) throw unsupported();
+  return b;
+}
+
+/** Throws an Error with code 'wrongpass', or 'unsupported' if the record is not valid. */
 export async function openMaster(record, passphrase) {
-  if (!record || record.v !== 1 || record.kdf !== 'argon2id') throw new Error('Unsupported key file.');
+  if (!record || record.v !== 1 || record.kdf !== 'argon2id') throw unsupported();
   const { m, t, p } = record;
   // Refuse absurd parameters from an untrusted recovery file.
-  if (!(m >= 8 && m <= 1024 * 1024 && t >= 1 && t <= 16 && p >= 1 && p <= 4)) throw new Error('Unsupported key file.');
-  const key = await kdf(passphrase, fromB64(record.salt), { m, t, p });
+  if (![m, t, p].every(Number.isInteger)) throw unsupported();
+  if (!(p >= 1 && p <= 4 && m >= 8 * p && m <= 1024 * 1024 && t >= 1 && t <= 16)) throw unsupported();
+  const salt = field(record.salt, 8, 64);
+  const nonce = field(record.nonce, 24);
+  const ct = field(record.ct, 32 + 16);
+  const key = await kdf(passphrase, salt, { m, t, p });
   try {
-    return xchacha20poly1305(key, fromB64(record.nonce), AAD).decrypt(fromB64(record.ct));
+    return xchacha20poly1305(key, nonce, AAD).decrypt(ct);
   } catch {
     const e = new Error('Wrong passphrase.');
     e.code = 'wrongpass';

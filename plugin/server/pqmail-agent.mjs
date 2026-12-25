@@ -14437,14 +14437,14 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     const shape = zod.def.shape;
     const propValues = {};
     for (const key in shape) {
-      const field = shape[key]._zod;
-      if (field.values) {
+      const field2 = shape[key]._zod;
+      if (field2.values) {
         if (!Object.prototype.hasOwnProperty.call(propValues, key)) {
           assignProp(propValues, key, /* @__PURE__ */ new Set());
         }
-        for (const v of field.values)
+        for (const v of field2.values)
           propValues[key].add(v);
-        if (field.optin !== void 0)
+        if (field2.optin !== void 0)
           propValues[key].add(void 0);
       }
     }
@@ -27382,8 +27382,8 @@ var objectProcessor = (schema, ctx, _json, params) => {
   }
   const requiredKeys = [];
   for (const key of Object.keys(shape)) {
-    const field = def.shape[key];
-    if (ctx.io === "input" ? inputOptin(field) === void 0 : field._zod.optout === void 0) {
+    const field2 = def.shape[key];
+    if (ctx.io === "input" ? inputOptin(field2) === void 0 : field2._zod.optout === void 0) {
       requiredKeys.push(key);
     }
   }
@@ -36023,11 +36023,11 @@ var McpServer = class {
       return EMPTY_COMPLETION_RESULT;
     }
     const promptShape = getObjectShape(prompt.argsSchema);
-    const field = promptShape?.[request.params.argument.name];
-    if (!isCompletable(field)) {
+    const field2 = promptShape?.[request.params.argument.name];
+    if (!isCompletable(field2)) {
       return EMPTY_COMPLETION_RESULT;
     }
-    const completer = getCompleter(field);
+    const completer = getCompleter(field2);
     if (!completer) {
       return EMPTY_COMPLETION_RESULT;
     }
@@ -36300,8 +36300,8 @@ var McpServer = class {
     };
     this._registeredPrompts[name] = registeredPrompt;
     if (argsSchema) {
-      const hasCompletable = Object.values(argsSchema).some((field) => {
-        const inner = field instanceof ZodOptional2 ? field._def?.innerType : field;
+      const hasCompletable = Object.values(argsSchema).some((field2) => {
+        const inner = field2 instanceof ZodOptional2 ? field2._def?.innerType : field2;
         return isCompletable(inner);
       });
       if (hasCompletable) {
@@ -36510,9 +36510,9 @@ function promptArgumentsFromSchema(schema) {
   const shape = getObjectShape(schema);
   if (!shape)
     return [];
-  return Object.entries(shape).map(([name, field]) => {
-    const description = getSchemaDescription(field);
-    const isOptional = isSchemaOptional(field);
+  return Object.entries(shape).map(([name, field2]) => {
+    const description = getSchemaDescription(field2);
+    const isOptional = isSchemaOptional(field2);
     return {
       name,
       description,
@@ -37334,19 +37334,19 @@ var FIELD_FIELDS = [
   "mulN",
   "sqrN"
 ];
-function validateField(field) {
-  aobject2(field, "field");
-  if (typeof field.ORDER !== "bigint")
-    throw new TypeError('param "ORDER" is invalid: expected bigint, got ' + typeof field.ORDER);
-  asafenumber(field.BYTES, "BYTES");
-  asafenumber(field.BITS, "BITS");
+function validateField(field2) {
+  aobject2(field2, "field");
+  if (typeof field2.ORDER !== "bigint")
+    throw new TypeError('param "ORDER" is invalid: expected bigint, got ' + typeof field2.ORDER);
+  asafenumber(field2.BYTES, "BYTES");
+  asafenumber(field2.BITS, "BITS");
   for (const name of FIELD_FIELDS)
-    afunction(field[name], "field." + name);
-  if (field.BYTES < 1 || field.BITS < 1)
+    afunction(field2[name], "field." + name);
+  if (field2.BYTES < 1 || field2.BITS < 1)
     throw new Error("invalid field: expected BYTES/BITS > 0");
-  if (field.ORDER <= _1n2)
-    throw new Error("invalid field: expected ORDER > 1, got " + field.ORDER);
-  return field;
+  if (field2.ORDER <= _1n2)
+    throw new Error("invalid field: expected ORDER > 1, got " + field2.ORDER);
+  return field2;
 }
 function FpInvertBatch(Fp2, nums, passZero = false) {
   validateField(Fp2);
@@ -37627,11 +37627,11 @@ function validateMSMPoints(points, c) {
       throw new Error("invalid point at index " + i);
   });
 }
-function validateMSMScalars(scalars, field, maxScalar) {
+function validateMSMScalars(scalars, field2, maxScalar) {
   if (!Array.isArray(scalars))
     throw new Error("array of scalars expected");
   scalars.forEach((s, i) => {
-    const ok = maxScalar === void 0 ? field.isValid(s) : isPosBig(s) && s < maxScalar;
+    const ok = maxScalar === void 0 ? field2.isValid(s) : isPosBig(s) && s < maxScalar;
     if (!ok)
       throw new Error("invalid scalar at index " + i);
   });
@@ -37918,12 +37918,12 @@ function mulAddUnsafe(c, points, scalars, allowOversized = false) {
   const digits = scalars.map((n) => wnafDigits(n, 4));
   return wnafWalk(c.ZERO, tables, digits);
 }
-function createField(order, field, isLE3) {
-  if (field) {
-    if (field.ORDER !== order)
+function createField(order, field2, isLE3) {
+  if (field2) {
+    if (field2.ORDER !== order)
       throw new Error("Field.ORDER must match order: Fp == p, Fn == n");
-    validateField(field);
-    return field;
+    validateField(field2);
+    return field2;
   } else {
     return Field(order, { isLE: isLE3 });
   }
@@ -43713,7 +43713,7 @@ var xchacha20poly1305 = /* @__PURE__ */ wrapCipher(
 
 // ../js/src/bytes.js
 var te = new TextEncoder();
-var td = new TextDecoder("utf-8", { fatal: true });
+var td = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 var utf8 = (s) => te.encode(s);
 var fromUtf8 = (b) => td.decode(b);
 function concat(...parts) {
@@ -43797,7 +43797,9 @@ var Reader = class {
   }
   u64() {
     const b = this.take(8);
-    return Number(new DataView(b.buffer, b.byteOffset, 8).getBigUint64(0));
+    const n = Number(new DataView(b.buffer, b.byteOffset, 8).getBigUint64(0));
+    if (!Number.isSafeInteger(n)) throw new Error("number too large");
+    return n;
   }
   rest() {
     return this.take(this.buf.length - this.pos);
@@ -43959,7 +43961,7 @@ function _open(identity, bytes) {
 }
 function decryptMessage({ identity, bytes }) {
   const inner = _open(identity, bytes);
-  let senderBundle, sender, timestamp, fps, body, edSig, dsaSig;
+  let senderBundle, sender, timestamp, fps, body, text, edSig, dsaSig;
   try {
     const r = new Reader(inner);
     senderBundle = r.take(r.u16());
@@ -43987,7 +43989,12 @@ function decryptMessage({ identity, bytes }) {
   if (!fps.some((fp) => equal(fp, myFp))) {
     throw new PQMailError("badsignature", "This message was signed for different recipients and re-sent to you. Do not trust it.");
   }
-  return { text: fromUtf8(body), timestamp, sender, senderFingerprint: fingerprint(sender) };
+  try {
+    text = fromUtf8(body);
+  } catch {
+    throw new PQMailError("damaged", "This message decrypted but its contents are malformed.");
+  }
+  return { text, timestamp, sender, senderFingerprint: fingerprint(sender) };
 }
 
 // ../../node_modules/@noble/hashes/_blake.js
@@ -45070,13 +45077,27 @@ async function sealMaster(master, passphrase, params = DEFAULT_KDF) {
   const ct = xchacha20poly1305(key, nonce, AAD).encrypt(master);
   return { v: 1, kdf: "argon2id", ...params, salt: toB64(salt), nonce: toB64(nonce), ct: toB64(ct) };
 }
-async function openMaster(record2, passphrase) {
-  if (!record2 || record2.v !== 1 || record2.kdf !== "argon2id") throw new Error("Unsupported key file.");
-  const { m, t, p } = record2;
-  if (!(m >= 8 && m <= 1024 * 1024 && t >= 1 && t <= 16 && p >= 1 && p <= 4)) throw new Error("Unsupported key file.");
-  const key = await kdf(passphrase, fromB64(record2.salt), { m, t, p });
+var unsupported = () => Object.assign(new Error("Unsupported key file."), { code: "unsupported" });
+function field(value, minLength, maxLength = minLength) {
+  let b;
   try {
-    return xchacha20poly1305(key, fromB64(record2.nonce), AAD).decrypt(fromB64(record2.ct));
+    b = typeof value === "string" && fromB64(value);
+  } catch {
+  }
+  if (!b || b.length < minLength || b.length > maxLength) throw unsupported();
+  return b;
+}
+async function openMaster(record2, passphrase) {
+  if (!record2 || record2.v !== 1 || record2.kdf !== "argon2id") throw unsupported();
+  const { m, t, p } = record2;
+  if (![m, t, p].every(Number.isInteger)) throw unsupported();
+  if (!(p >= 1 && p <= 4 && m >= 8 * p && m <= 1024 * 1024 && t >= 1 && t <= 16)) throw unsupported();
+  const salt = field(record2.salt, 8, 64);
+  const nonce = field(record2.nonce, 24);
+  const ct = field(record2.ct, 32 + 16);
+  const key = await kdf(passphrase, salt, { m, t, p });
+  try {
+    return xchacha20poly1305(key, nonce, AAD).decrypt(ct);
   } catch {
     const e = new Error("Wrong passphrase.");
     e.code = "wrongpass";

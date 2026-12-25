@@ -187,7 +187,7 @@ export function _open(identity, bytes) {
 export function decryptMessage({ identity, bytes }) {
   const inner = _open(identity, bytes);
 
-  let senderBundle, sender, timestamp, fps, body, edSig, dsaSig;
+  let senderBundle, sender, timestamp, fps, body, text, edSig, dsaSig;
   try {
     const r = new Reader(inner);
     senderBundle = r.take(r.u16());
@@ -218,7 +218,10 @@ export function decryptMessage({ identity, bytes }) {
     throw new PQMailError('badsignature', 'This message was signed for different recipients and re-sent to you. Do not trust it.');
   }
 
-  return { text: fromUtf8(body), timestamp, sender, senderFingerprint: fingerprint(sender) };
+  try { text = fromUtf8(body); } catch {
+    throw new PQMailError('damaged', 'This message decrypted but its contents are malformed.');
+  }
+  return { text, timestamp, sender, senderFingerprint: fingerprint(sender) };
 }
 
 export { toB64, fromB64 };

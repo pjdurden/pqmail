@@ -1,6 +1,7 @@
 // Small byte helpers shared by the crypto core. No browser or extension APIs here.
 const te = new TextEncoder();
-const td = new TextDecoder('utf-8', { fatal: true });
+// ignoreBOM: keep a leading U+FEFF, which is part of the signed text.
+const td = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 export const utf8 = (s) => te.encode(s);
 export const fromUtf8 = (b) => td.decode(b);
@@ -55,7 +56,12 @@ export class Reader {
   u8() { return this.take(1)[0]; }
   u16() { const b = this.take(2); return (b[0] << 8) | b[1]; }
   u32() { const b = this.take(4); return ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0; }
-  u64() { const b = this.take(8); return Number(new DataView(b.buffer, b.byteOffset, 8).getBigUint64(0)); }
+  u64() {
+    const b = this.take(8);
+    const n = Number(new DataView(b.buffer, b.byteOffset, 8).getBigUint64(0));
+    if (!Number.isSafeInteger(n)) throw new Error('number too large'); // would not survive as a JS number
+    return n;
+  }
   rest() { return this.take(this.buf.length - this.pos); }
   end() { if (this.pos !== this.buf.length) throw new Error('unexpected trailing data'); }
 }

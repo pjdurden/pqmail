@@ -54,8 +54,13 @@ class PQMailError(Exception):
         self.code = code
 
 
+# What String.prototype.trim removes in JavaScript; str.strip() differs on U+FEFF, U+0085 and U+001C-1F.
+_SPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+_MAX_TIMESTAMP = 2**53 - 1  # the largest whole number every implementation can hold exactly
+
+
 def _norm_email(email: str | None) -> str:
-    return (email or "").strip().lower()
+    return (email or "").strip(_SPACE).lower()
 
 
 def _hkdf(ikm: bytes, info: bytes) -> bytes:
@@ -281,6 +286,8 @@ def decrypt(identity: Identity, data: bytes) -> Message:
         bundle = r.take(r.u16())
         sender = PublicKey.from_bytes(bundle)
         ts = r.u64()
+        if ts > _MAX_TIMESTAMP:
+            raise ValueError("timestamp too large")
         fps = [r.take(32) for _ in range(r.u8())]
         body = r.take(r.u32())
         ed_sig = r.take(_ED_SIG)

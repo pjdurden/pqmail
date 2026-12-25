@@ -38,6 +38,18 @@ def armor_key(data: bytes) -> str:
     return _armor(KEY_BEGIN, KEY_END, data)
 
 
+def _decode(body: str) -> bytes | None:
+    """Base64 with or without padding, by the same rules as ``atob`` in JavaScript."""
+    if len(body) % 4 == 0:
+        body = body[:-2] if body.endswith("==") else body[:-1] if body.endswith("=") else body
+    if "=" in body or len(body) % 4 == 1:
+        return None
+    try:
+        return base64.b64decode(body + "=" * (-len(body) % 4))
+    except (binascii.Error, ValueError):
+        return None
+
+
 def find_blocks(text: str) -> list[Block]:
     """Find every PQMail block in ``text``.
 
@@ -46,11 +58,7 @@ def find_blocks(text: str) -> list[Block]:
     """
     out: list[Block] = []
     for m in _BLOCK_RE.finditer(text):
-        body = _NOT_B64_RE.sub("", _TAG_RE.sub("", m.group(2)))
-        try:
-            data = base64.b64decode(body, validate=True)
-        except (binascii.Error, ValueError):
-            continue
+        data = _decode(_NOT_B64_RE.sub("", _TAG_RE.sub("", m.group(2))))
         if data:
             out.append(Block("message" if m.group(1) == "MESSAGE" else "key", data))
     return out
