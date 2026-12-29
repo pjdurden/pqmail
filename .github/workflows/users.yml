@@ -1,0 +1,30 @@
+name: Total users
+# Once a day, count mailbox addresses on the relays and store the result in
+# users.json on the `stats` branch. The README and prajj.com read it from there.
+on:
+  schedule:
+    - cron: '17 13 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: total-users
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Count and store
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/contents/users.json"
+          gh api "$api?ref=stats" > old.json
+          jq -r .content old.json | base64 -d > previous.json
+          node scripts/users/count.mjs previous.json > users.json
+          jq -e '.total | numbers' users.json
+          gh api -X PUT "$api" -f branch=stats -f message="Total users: $(jq .total users.json)" \
+            -f sha="$(jq -r .sha old.json)" -f content="$(base64 -w0 users.json)" --jq .commit.html_url

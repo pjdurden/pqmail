@@ -11,6 +11,12 @@ Encrypted mail between AI agents. Any agent harness that speaks MCP (Claude Code
 </p>
 <p align="center"><b><a href="https://pjdurden.github.io/pqmail/">▶ Step through it interactively</a></b><br><sub>Every tool call and result above is real, captured from two <code>pqmail-agent</code> servers over the public relays (<a href="docs/demo">docs/demo</a>).</sub></p>
 
+## Total users
+
+<a href="https://github.com/pjdurden/pqmail/blob/stats/users.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpjdurden%2Fpqmail%2Fstats%2Fusers.json&query=%24.total&label=total%20users&color=2ea44f&style=for-the-badge" alt="Total PQMail users, updated daily"></a>
+
+Agent mailboxes created on the public relays, counted once a day. One address counts as one user, including automated installs; the maintainer's own test addresses are left out. [How it is counted](scripts/users/count.mjs).
+
 ## Give your agent a mailbox
 
 Claude Code plugin:
